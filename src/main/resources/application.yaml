@@ -1,0 +1,82 @@
+server:
+  port: 9191
+
+spring:
+  application:
+    name: PAYMENT-SERVICE
+
+  config:
+    import: optional:configserver:http://localhost:9196
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/bedrock-db
+    username: postgres
+    password: root
+    driver-class-name: org.postgresql.Driver
+    # ✅ Added connection pool settings — prevents connection timeout under load
+    hikari:
+      connection-timeout: 20000       # 20 seconds
+      maximum-pool-size: 10
+      minimum-idle: 5
+      idle-timeout: 300000            # 5 minutes
+      max-lifetime: 1200000           # 20 minutes
+
+  jpa:
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}] %pid --- [%15.15t] %-40.40logger{39} : %m%n"
+  file:
+    path: D:/Gopal/Projects/api-gateway-microservices-design-pattern/logs/microservice
+  level:
+    root: INFO
+    com.your.package: DEBUG           # ✅ Replace with your actual base package
+    org.hibernate.SQL: DEBUG          # ✅ SQL logging
+    org.hibernate.type.descriptor.sql: TRACE  # ✅ Bind parameter logging
+
+management:
+  tracing:
+    sampling:
+      probability: 1.0                # Use 0.1 in production
+
+  zipkin:
+    tracing:
+      endpoint: http://localhost:9411/api/v2/spans
+
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+
+  endpoint:
+    health:
+      show-details: always
+
+  # ✅ Added — exposes circuit breaker state in /actuator/health
+  health:
+    circuitbreakers:
+      enabled: true
+
+# ✅ Fixed — was MISSING the client block entirely, only had instance config
+eureka:
+  instance:
+    prefer-ip-address: true
+    # ✅ Heartbeat & lease config — prevents Eureka marking service DOWN too quickly
+    lease-renewal-interval-in-seconds: 10     # send heartbeat every 10s (default 30)
+    lease-expiration-duration-in-seconds: 30  # evict if no heartbeat for 30s (default 90)
+    instance-id: ${spring.application.name}:${server.port}  # ✅ Unique instance ID
+
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/   # ✅ Was completely missing!
+    fetch-registry: true                            # ✅ Needed to discover other services
+    register-with-eureka: true                      # ✅ Needed to appear in Eureka
+    registry-fetch-interval-seconds: 5             # ✅ Refresh registry every 5s (default 30)
